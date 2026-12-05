@@ -1,0 +1,20 @@
+[
+  {
+    "repository": "nyte-web",
+    "title": "Media library layout",
+    "project": "Nyte Web",
+    "description": "Preview the library screen with its header, action button, and responsive media grid.",
+    "stories": [{ "id": "layouts-media-library--default", "label": "Media library" }]
+  },
+  {
+    "repository": "nyte-ui",
+    "title": "Button states",
+    "project": "Nyte UI",
+    "description": "Switch between the default, disabled, and loading states of the shared SolidJS button.",
+    "stories": [
+      { "id": "components-button--default", "label": "Default" },
+      { "id": "components-button--disabled", "label": "Disabled" },
+      { "id": "components-button--loading", "label": "Loading" }
+    ]
+  }
+]

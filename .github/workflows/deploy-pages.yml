@@ -7,28 +7,37 @@ on:
   push:
     branches:
       - main
+  repository_dispatch:
+    types:
+      - docs-main-updated
   workflow_dispatch:
-  schedule:
-    - cron: "0 */6 * * *"
 
 permissions:
   contents: read
   packages: read
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || format('github-pages-{0}', github.ref_name) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Build Documentation
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
+          persist-credentials: false
+
+      - name: Checkout Nyte
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: use-nyte/nyte
+          ref: main
+          path: .sources/nyte
           persist-credentials: false
 
       - name: Checkout Nyte Server
@@ -47,6 +56,14 @@ jobs:
           path: .sources/nyte-web
           persist-credentials: false
 
+      - name: Checkout Nyte UI
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: use-nyte/nyte-ui
+          ref: main
+          path: .sources/nyte-ui
+          persist-credentials: false
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6.1.1
 
@@ -55,6 +72,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            .sources/nyte-server/pnpm-lock.yaml
+            .sources/nyte-web/pnpm-lock.yaml
+            .sources/nyte-ui/pnpm-lock.yaml
           registry-url: https://npm.pkg.github.com/
           scope: "@use-nyte"
 
@@ -62,6 +84,9 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
+
+      - name: Typecheck the site
+        run: pnpm run typecheck
 
       - name: Install Nyte Server dependencies
         run: pnpm --dir .sources/nyte-server install --frozen-lockfile
@@ -78,6 +103,20 @@ jobs:
 
       - name: Generate Nyte Web API
         run: pnpm --dir .sources/nyte-web run docs:build
+
+      - name: Build Nyte Web Storybook
+        run: pnpm --dir .sources/nyte-web run storybook:build
+
+      - name: Install Nyte UI dependencies
+        run: pnpm --dir .sources/nyte-ui install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+
+      - name: Build Nyte UI Storybook
+        working-directory: .sources/nyte-ui
+        run: |
+          pnpm --filter @use-nyte/ui-core run build
+          pnpm run storybook:build
 
       - name: Synchronize repository documentation
         run: pnpm run docs:sync

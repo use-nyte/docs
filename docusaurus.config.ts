@@ -1,167 +1,95 @@
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
+import type { Options as DocsOptions } from "@docusaurus/plugin-content-docs";
 import type * as Preset from "@docusaurus/preset-classic";
+import storybooks from "./src/data/storybooks.json";
 
-// This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
+const projects = [
+  { id: "nyte", label: "Install" },
+  { id: "nyte-server", label: "Server" },
+  { id: "nyte-web", label: "Web" },
+  { id: "nyte-ui", label: "UI" }
+];
 
 const config: Config = {
-  title: "Nyte Documentation",
-  tagline: "Documentation for the Nyte ecosystem",
-  favicon: "img/favicon.ico",
-
-  // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
-  future: {
-    v4: true // Improve compatibility with the upcoming Docusaurus v4
-  },
-
-  // Set the production url of your site here
+  title: "Nyte Docs",
+  tagline: "Documentation for Nyte, a self-hosted media platform",
+  future: { v4: true },
   url: "https://use-nyte.github.io",
-  // Set the /<baseUrl>/ pathname under which your site is served
-  // For GitHub pages deployment, it is often '/<projectName>/'
   baseUrl: "/docs/",
-
-  // GitHub pages deployment config.
-  // If you aren't using GitHub pages, you don't need these.
-  organizationName: "use-nyte", // Usually your GitHub org/user name.
-  projectName: "docs", // Usually your repo name.
-
+  organizationName: "use-nyte",
+  projectName: "docs",
   onBrokenLinks: "throw",
-
-  // Even if you don't use internationalization, you can use this field to set
-  // useful metadata like html lang. For example, if your site is Chinese, you
-  // may want to replace "en" with "zh-Hans".
-  i18n: {
-    defaultLocale: "en",
-    locales: ["en"]
-  },
-  plugins: [
-    [
-      "@docusaurus/plugin-content-docs",
-      {
-        id: "nyte-server",
-        path: ".generated/docs/nyte-server",
-        routeBasePath: "nyte-server",
-        lastVersion: "current",
-        versions: {
-          current: {
-            label: "Current",
-            banner: "none",
-            badge: false
+  staticDirectories: ["static", ".generated/static"],
+  plugins: projects.map(({ id }): [string, DocsOptions] => [
+    "@docusaurus/plugin-content-docs",
+    {
+      id,
+      path: `.generated/docs/${id}`,
+      routeBasePath: id,
+      // TypeDoc includes TanStack Router's __root directory in the web reference.
+      ...(id === "nyte-web" ? { exclude: ["**/_*.{md,mdx}", "**/__tests__/**"] } : {}),
+      editUrl: ({ docPath }) =>
+        docPath.startsWith("api/") ? undefined : `https://github.com/use-nyte/${id}/edit/main/docs/${docPath}`,
+      async sidebarItemsGenerator({
+        defaultSidebarItemsGenerator,
+        ...args
+      }): Promise<Awaited<ReturnType<typeof defaultSidebarItemsGenerator>>> {
+        const items = await defaultSidebarItemsGenerator(args);
+        for (const item of items) {
+          if (item.type === "category" && item.link?.type === "doc" && item.link.id === "api/index") {
+            item.label = "API reference";
           }
         }
-      }
-    ],
-    [
-      "@docusaurus/plugin-content-docs",
-      {
-        id: "nyte-web",
-        path: ".generated/docs/nyte-web",
-        routeBasePath: "nyte-web",
-        // TypeDoc includes the TanStack Router `__root` directory in the generated reference.
-        exclude: ["**/_*.{md,mdx}", "**/__tests__/**"],
-        lastVersion: "current",
-        versions: {
-          current: {
-            label: "Current",
-            banner: "none",
-            badge: false
-          }
+        if (storybooks.some(({ repository }) => repository === id)) {
+          items.push({ type: "link", label: "Storybook examples", href: `/examples#${id}`, autoAddBaseUrl: true });
         }
+        return items;
       }
-    ]
-  ],
+    }
+  ]),
   presets: [
     [
       "classic",
       {
-        docs: {
-          routeBasePath: "/",
-          sidebarPath: "./sidebars.ts",
-          // Please change this to your repo.
-          // Remove this to remove the "edit this page" links.
-          editUrl: "https://github.com/use-nyte/docs/edit/main/"
-        },
+        docs: false,
         blog: false,
-        theme: {
-          customCss: "./src/css/custom.css"
-        }
+        theme: { customCss: "./src/css/custom.css" }
       } satisfies Preset.Options
     ]
   ],
   themeConfig: {
-    // Replace with your project's social card
-    image: "img/docusaurus-social-card.jpg",
-    colorMode: {
-      respectPrefersColorScheme: true
-    },
+    colorMode: { defaultMode: "dark", respectPrefersColorScheme: false },
     navbar: {
-      title: "nyte",
+      title: "Nyte Docs",
       items: [
-        {
-          type: "docSidebar",
-          sidebarId: "documentation",
-          position: "left",
-          label: "Documentation"
-        },
-        {
-          href: "https://github.com/use-nyte",
-          label: "GitHub",
-          position: "right"
-        },
-        {
+        ...projects.map(({ id, label }) => ({
           type: "doc",
-          docsPluginId: "nyte-server",
+          docsPluginId: id,
           docId: "overview",
-          label: "Server",
-          position: "left"
-        },
-        {
-          type: "doc",
-          docsPluginId: "nyte-web",
-          docId: "overview",
-          label: "Web",
-          position: "left"
-        },
-        {
-          type: "docsVersionDropdown",
-          docsPluginId: "nyte-server",
-          position: "right"
-        },
-        {
-          type: "docsVersionDropdown",
-          docsPluginId: "nyte-web",
-          position: "right"
-        }
+          label,
+          position: "left" as const
+        })),
+        { to: "/examples", label: "Examples", position: "left" },
+        { href: "https://github.com/use-nyte", label: "GitHub", position: "right" }
       ]
     },
     footer: {
-      style: "dark",
       links: [
         {
           title: "Documentation",
-          items: [
-            {
-              label: "Home",
-              to: "/"
-            }
-          ]
+          items: projects.map(({ id, label }) => ({ label, to: `/${id}/` }))
         },
         {
-          title: "Community",
+          title: "Resources",
           items: [
-            {
-              label: "GitHub",
-              href: "https://github.com/use-nyte"
-            }
+            { label: "Storybook examples", to: "/examples" },
+            { label: "GitHub", href: "https://github.com/use-nyte" }
           ]
         }
-      ],
-      copyright: `Copyright © ${new Date().getFullYear()} Nyte contributors.`
+      ]
     },
-    prism: {
-      theme: prismThemes.github,
-      darkTheme: prismThemes.dracula
-    }
+    prism: { theme: prismThemes.github, darkTheme: prismThemes.dracula }
   } satisfies Preset.ThemeConfig
 };
 
